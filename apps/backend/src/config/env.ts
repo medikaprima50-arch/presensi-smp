@@ -48,9 +48,10 @@ const envSchema = z
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('❌ Konfigurasi environment tidak valid. Aplikasi dihentikan:');
-  for (const issue of parsed.error.issues) {
-    console.error(`  - ${issue.path.join('.')}: ${issue.message}`);
+  const details = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+  console.error('❌ Konfigurasi environment tidak valid:', details);
+  if (process.env.VERCEL) {
+    throw new Error(`Konfigurasi environment tidak valid: ${details}`);
   }
   process.exit(1);
 }
