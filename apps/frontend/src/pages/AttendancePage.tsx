@@ -53,16 +53,23 @@ export function AttendancePage() {
     queryFn: async () => (await api.get('/schedules')).data.data,
   });
 
-  const { data: sessionDetail, refetch: refetchSession } = useQuery({
+  const {
+    data: sessionDetail,
+    refetch: refetchSession,
+    isLoading: isLoadingSession,
+    error: sessionError,
+  } = useQuery({
     queryKey: ['attendance-session', activeSessionId],
     enabled: Boolean(activeSessionId),
     refetchInterval: activeSessionId ? 5000 : false,
     queryFn: async () => (await api.get(`/attendance/sessions/${activeSessionId}`)).data.data,
   });
 
-  // Socket.IO realtime updates
+  // Socket.IO realtime updates (hanya di local/non-serverless)
   useEffect(() => {
     if (!activeSessionId) return;
+    const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    if (!isLocal) return;
     const socket = io({ path: '/socket.io', withCredentials: true });
     socket.emit('session:join', activeSessionId);
     socket.on('attendance:updated', () => {
@@ -268,7 +275,37 @@ export function AttendancePage() {
             {openSessionMutation.isPending ? 'Membuka Sesi...' : 'Buka / Muat Sesi Presensi'}
           </button>
         </div>
+
+        {!session && scanFeedback && (
+          <div
+            className={`rounded-xl p-3.5 text-sm flex items-start gap-2.5 border ${
+              scanFeedback.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
+          >
+            {scanFeedback.type === 'success' ? (
+              <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
+            ) : (
+              <XCircle className="h-5 w-5 shrink-0 mt-0.5" />
+            )}
+            <span>{scanFeedback.message}</span>
+          </div>
+        )}
+
+        {sessionError && (
+          <div className="rounded-xl p-3.5 text-sm flex items-start gap-2.5 border bg-rose-50 border-rose-200 text-rose-800">
+            <XCircle className="h-5 w-5 shrink-0 mt-0.5" />
+            <span>Gagal memuat detail sesi presensi. Silakan coba lagi.</span>
+          </div>
+        )}
       </div>
+
+      {isLoadingSession && activeSessionId && (
+        <div className="rounded-2xl bg-white p-8 border border-slate-200/80 text-center text-sm text-slate-500">
+          Memuat daftar siswa dan scanner QR...
+        </div>
+      )}
 
       {/* Active Session Workspace */}
       {session && (
