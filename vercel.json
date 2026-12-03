@@ -14,7 +14,7 @@
     "backend": {
       "root": "apps/backend",
       "framework": "express",
-      "entrypoint": "api/index.ts",
+      "entrypoint": "src/app.ts",
       "installCommand": "npm install --include=dev",
       "buildCommand": "npm run build --workspace=@smp/shared && npm run build --workspace=@smp/backend"
     }
