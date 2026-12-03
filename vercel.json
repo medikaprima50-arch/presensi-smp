@@ -4,6 +4,7 @@
     "frontend": {
       "root": "apps/frontend",
       "framework": "vite",
+      "installCommand": "npm install --include=dev",
       "buildCommand": "npm run build --workspace=@smp/shared && npm run build --workspace=@smp/frontend",
       "outputDirectory": "dist",
       "rewrites": [
@@ -13,6 +14,7 @@
     "backend": {
       "root": "apps/backend",
       "entrypoint": "api/index.ts",
+      "installCommand": "npm install --include=dev",
       "buildCommand": "npm run build --workspace=@smp/shared && npm run build --workspace=@smp/backend"
     }
   },
