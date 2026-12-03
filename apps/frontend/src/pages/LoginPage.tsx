@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { loginSchema } from '@smp/shared';
 import { AlertCircle, GraduationCap, Lock, Mail, QrCode, ShieldCheck, Users } from 'lucide-react';
@@ -11,6 +12,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const setSession = useAuthStore((s) => s.setSession);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -47,6 +49,7 @@ export function LoginPage() {
     try {
       const res = await api.post('/auth/login', parsed.data);
       const { accessToken, user } = res.data.data;
+      queryClient.clear();
       setSession(accessToken, user);
       if (user.roles.includes('guardian') && !user.roles.includes('admin') && !user.roles.includes('teacher')) {
         navigate('/parent');

@@ -64,6 +64,7 @@ export function DashboardLayout() {
     try {
       await api.post('/auth/logout');
     } finally {
+      queryClient.clear();
       clearSession();
       navigate('/login');
     }

@@ -15,6 +15,7 @@ import {
 import type { AttendanceStatus, SessionType } from '@smp/shared';
 import { AttendanceStatusBadge } from '../components/StatusBadge';
 import { api } from '../services/api';
+import { useAuthStore } from '../stores/authStore';
 
 interface SessionDetailStudent {
   student_id: number;
@@ -30,6 +31,7 @@ interface SessionDetailStudent {
 
 export function AttendancePage() {
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
   const [sessionType, setSessionType] = useState<SessionType>('daily');
   const [classId, setClassId] = useState<string>('');
   const [scheduleId, setScheduleId] = useState<string>('');
@@ -39,17 +41,31 @@ export function AttendancePage() {
   const [manualToken, setManualToken] = useState('');
   const [scannerActive, setScannerActive] = useState(false);
   const [scanFeedback, setScanFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [toast, setToast] = useState<{
+    id: number;
+    variant: 'present' | 'late' | 'error';
+    title: string;
+    message: string;
+  } | null>(null);
+
+  const showToast = (variant: 'present' | 'late' | 'error', title: string, message: string) => {
+    const id = Date.now();
+    setToast({ id, variant, title, message });
+    setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev));
+    }, 4000);
+  };
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const lastScannedRef = useRef<{ token: string; time: number }>({ token: '', time: 0 });
 
   const { data: classes = [] } = useQuery({
-    queryKey: ['classes'],
+    queryKey: ['classes', user?.id],
     queryFn: async () => (await api.get('/classes')).data.data,
   });
 
   const { data: schedules = [] } = useQuery({
-    queryKey: ['schedules'],
+    queryKey: ['schedules', user?.id],
     queryFn: async () => (await api.get('/schedules')).data.data,
   });
 
@@ -109,6 +125,14 @@ export function AttendancePage() {
       return res.data;
     },
     onSuccess: (res) => {
+      const status = res.data?.status;
+      const studentName = res.data?.student?.fullName || 'Siswa';
+      const variant = status === 'late' ? 'late' : 'present';
+      showToast(
+        variant,
+        status === 'late' ? 'Presensi Terlambat' : 'Presensi Berhasil (Hadir)',
+        `${studentName} — ${res.message}`
+      );
       setScanFeedback({ type: 'success', message: res.message });
       setManualToken('');
       void refetchSession();
@@ -118,6 +142,7 @@ export function AttendancePage() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         'Gagal menyimpan presensi ke MySQL';
+      showToast('error', 'Scan QR Gagal', msg);
       setScanFeedback({ type: 'error', message: msg });
     },
   });
@@ -177,6 +202,38 @@ export function AttendancePage() {
 
   return (
     <div className="space-y-6">
+      {/* Floating Toast Notification untuk Hasil Scan QR */}
+      {toast && (
+        <div className="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 animate-in fade-in slide-in-from-top-2">
+          <div
+            className={`rounded-2xl p-4 shadow-xl border backdrop-blur-md flex items-start gap-3 ${
+              toast.variant === 'present'
+                ? 'bg-emerald-600/95 border-emerald-500 text-white'
+                : toast.variant === 'late'
+                  ? 'bg-amber-500/95 border-amber-400 text-white'
+                  : 'bg-rose-600/95 border-rose-500 text-white'
+            }`}
+          >
+            {toast.variant === 'error' ? (
+              <XCircle className="h-5 w-5 shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="font-display font-bold text-sm">{toast.title}</p>
+              <p className="text-xs opacity-95 mt-0.5 leading-relaxed">{toast.message}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="text-white/80 hover:text-white text-xs font-bold px-1 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-900">Presensi Harian & Mata Pelajaran</h1>
         <p className="text-sm text-slate-500 mt-0.5">
