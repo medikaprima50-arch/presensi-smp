@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "apps/frontend",
+      "framework": "vite",
+      "buildCommand": "npm run build --workspace=@smp/shared && npm run build --workspace=@smp/frontend",
+      "outputDirectory": "dist",
+      "rewrites": [
+        { "source": "/(.*)", "destination": "/index.html" }
+      ]
+    },
+    "backend": {
+      "root": "apps/backend",
+      "entrypoint": "api/index.ts",
+      "buildCommand": "npm run build --workspace=@smp/shared && npm run build --workspace=@smp/backend"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
+}

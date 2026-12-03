@@ -1,0 +1,25 @@
+{
+  "name": "school-management",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistem Informasi Presensi & Akademik SMP - QR Attendance, Academic Management & Parent Portal",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n \"API,WEB\" -c \"cyan,magenta\" \"npm run dev --workspace=@smp/backend\" \"npm run dev --workspace=@smp/frontend\"",
+    "dev:backend": "npm run dev --workspace=@smp/backend",
+    "dev:frontend": "npm run dev --workspace=@smp/frontend",
+    "build": "npm run build --workspace=@smp/shared && npm run build --workspace=@smp/backend && npm run build --workspace=@smp/frontend",
+    "typecheck": "npm run typecheck --workspace=@smp/shared && npm run typecheck --workspace=@smp/backend && npm run typecheck --workspace=@smp/frontend",
+    "migrate": "npm run migrate --workspace=@smp/backend",
+    "migrate:rollback": "npm run migrate:rollback --workspace=@smp/backend",
+    "seed": "npm run seed --workspace=@smp/backend",
+    "test": "npm run test --workspace=@smp/backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}
