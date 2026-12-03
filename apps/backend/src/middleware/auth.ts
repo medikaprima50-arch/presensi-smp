@@ -13,6 +13,8 @@ export interface AuthenticatedUser {
   roles: RoleName[];
   teacherId: number | null;
   guardianId: number | null;
+  canDailyGate: boolean;
+  canSubjectAttendance: boolean;
 }
 
 declare global {
@@ -68,6 +70,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       roles: roleRows.map((r) => r.name as RoleName),
       teacherId: teacher?.id ?? null,
       guardianId: guardian?.id ?? null,
+      canDailyGate: Boolean(teacher?.can_daily_gate),
+      canSubjectAttendance: teacher ? Boolean(teacher.can_subject_attendance) : false,
     };
 
     next();

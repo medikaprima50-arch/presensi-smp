@@ -10,7 +10,9 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/error.js';
 import { emitAttendanceUpdate } from '../../sockets/index.js';
 import { writeAuditLog } from '../../utils/audit.js';
+import { getSchoolLocalDateParts } from '../../utils/crypto.js';
 import { AppError, sendSuccess } from '../../utils/response.js';
+import { timeToSeconds } from './attendance.rules.js';
 import {
   closeAttendanceSession,
   createAttendanceSession,
@@ -20,6 +22,64 @@ import {
 
 export const attendanceRouter = Router();
 attendanceRouter.use(requireAuth);
+
+attendanceRouter.get('/my-current-schedule', requireRole('admin', 'teacher'), async (req, res, next) => {
+  try {
+    const settings = await db('attendance_settings').first();
+    const timezone = settings?.timezone || 'Asia/Jakarta';
+    const now = getSchoolLocalDateParts(timezone);
+
+    const qb = db('class_schedules')
+      .join('teacher_assignments', 'teacher_assignments.id', 'class_schedules.teacher_assignment_id')
+      .join('teachers', 'teachers.id', 'teacher_assignments.teacher_id')
+      .join('classes', 'classes.id', 'teacher_assignments.class_id')
+      .join('subjects', 'subjects.id', 'teacher_assignments.subject_id')
+      .where('class_schedules.is_active', true)
+      .where('teacher_assignments.is_active', true)
+      .select(
+        'class_schedules.*',
+        'teacher_assignments.teacher_id',
+        'teacher_assignments.class_id',
+        'teacher_assignments.subject_id',
+        'teachers.full_name as teacher_name',
+        'classes.name as class_name',
+        'subjects.name as subject_name',
+        'subjects.code as subject_code'
+      )
+      .orderBy(['class_schedules.day_of_week', 'class_schedules.start_time']);
+
+    if (req.user!.roles.includes('teacher') && !req.user!.roles.includes('admin') && req.user!.teacherId) {
+      qb.where('teacher_assignments.teacher_id', req.user!.teacherId);
+    }
+
+    const allSchedules = await qb;
+    const todaySchedules = allSchedules.filter((s) => s.day_of_week === now.dayOfWeek);
+    const nowSec = timeToSeconds(now.timeStr);
+
+    // Toleransi 15 menit sebelum jam pelajaran dimulai hingga jam selesai
+    const activeSchedule =
+      todaySchedules.find((s) => {
+        const startSec = timeToSeconds(s.start_time) - 15 * 60;
+        const endSec = timeToSeconds(s.end_time);
+        return nowSec >= startSec && nowSec <= endSec;
+      }) ?? null;
+
+    const upcomingSchedule =
+      !activeSchedule
+        ? todaySchedules.find((s) => timeToSeconds(s.start_time) > nowSec) ?? null
+        : null;
+
+    sendSuccess(res, {
+      now,
+      activeSchedule,
+      upcomingSchedule,
+      todaySchedules,
+      allSchedules,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 attendanceRouter.get('/sessions', requireRole('admin', 'teacher'), async (req, res, next) => {
   try {

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   BookOpen,
+  Calendar,
   CalendarCheck,
   CheckCheck,
   ClipboardList,
@@ -32,6 +33,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard, roles: ['admin', 'teacher'] },
   { label: 'Presensi QR', to: '/attendance', icon: QrCode, roles: ['admin', 'teacher'] },
+  { label: 'Jadwal Saya', to: '/my-schedule', icon: Calendar, roles: ['teacher'] },
   { label: 'Data Akademik', to: '/academic', icon: BookOpen, roles: ['admin'] },
   { label: 'Kartu Pelajar QR', to: '/qr-cards', icon: IdCard, roles: ['admin'] },
   { label: 'Perizinan Siswa', to: '/leaves', icon: CalendarCheck, roles: ['admin', 'teacher'] },

@@ -89,6 +89,15 @@ export function AcademicPage() {
     },
   });
 
+  const toggleTeacherPermMutation = useMutation({
+    mutationFn: (payload: { id: number; canDailyGate?: boolean; canSubjectAttendance?: boolean }) =>
+      api.patch(`/teachers/${payload.id}/permissions`, {
+        canDailyGate: payload.canDailyGate,
+        canSubjectAttendance: payload.canSubjectAttendance,
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['teachers'] }),
+  });
+
   const tabs: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { key: 'students', label: 'Siswa', icon: Users },
     { key: 'classes', label: 'Kelas & Rombel', icon: School },
@@ -305,8 +314,11 @@ export function AcademicPage() {
 
       {tab === 'teachers' && (
         <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 font-display font-bold text-slate-900">
-            Daftar Guru & Wali Kelas ({teachers.length})
+          <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display font-bold text-slate-900">Daftar Guru & Kewenangan Presensi ({teachers.length})</h2>
+              <p className="text-xs text-slate-500">Atur tugas masing-masing guru: Presensi Gerbang (Harian) dan/atau Presensi Mata Pelajaran.</p>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -315,18 +327,50 @@ export function AcademicPage() {
                   <th className="px-5 py-3">NIP</th>
                   <th className="px-5 py-3">Nama Guru</th>
                   <th className="px-5 py-3">Email</th>
-                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3">Tugas Presensi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {teachers.map((t: { id: number; nip: string | null; full_name: string; email: string; employment_status: string }) => (
-                  <tr key={t.id}>
-                    <td className="px-5 py-3 font-mono text-xs text-slate-600">{t.nip || '—'}</td>
-                    <td className="px-5 py-3 font-semibold text-slate-900">{t.full_name}</td>
-                    <td className="px-5 py-3 text-slate-600">{t.email}</td>
-                    <td className="px-5 py-3 uppercase text-xs font-semibold text-indigo-700">{t.employment_status}</td>
-                  </tr>
-                ))}
+                {teachers.map((t: { id: number; nip: string | null; full_name: string; email: string; employment_status: string; can_daily_gate: boolean | number; can_subject_attendance: boolean | number }) => {
+                  const daily = Boolean(t.can_daily_gate);
+                  const subject = Boolean(t.can_subject_attendance);
+                  return (
+                    <tr key={t.id}>
+                      <td className="px-5 py-3 font-mono text-xs text-slate-600">{t.nip || '—'}</td>
+                      <td className="px-5 py-3">
+                        <p className="font-semibold text-slate-900">{t.full_name}</p>
+                        <p className="text-[11px] uppercase text-slate-400">{t.employment_status}</p>
+                      </td>
+                      <td className="px-5 py-3 text-slate-600">{t.email}</td>
+                      <td className="px-5 py-3">
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleTeacherPermMutation.mutate({ id: t.id, canDailyGate: !daily })}
+                            className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                              daily
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-slate-50 text-slate-400 border-slate-200 hover:text-slate-600'
+                            }`}
+                          >
+                            {daily ? '✓ Gerbang (Harian)' : '+ Gerbang (Harian)'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleTeacherPermMutation.mutate({ id: t.id, canSubjectAttendance: !subject })}
+                            className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                              subject
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                : 'bg-slate-50 text-slate-400 border-slate-200 hover:text-slate-600'
+                            }`}
+                          >
+                            {subject ? '✓ Mapel (Kelas)' : '+ Mapel (Kelas)'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

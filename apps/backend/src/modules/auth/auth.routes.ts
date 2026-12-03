@@ -44,6 +44,8 @@ async function getUserProfile(userId: number) {
     roles: roleRows.map((r) => r.name as RoleName),
     teacherId: teacher?.id ?? null,
     guardianId: guardian?.id ?? null,
+    canDailyGate: Boolean(teacher?.can_daily_gate),
+    canSubjectAttendance: teacher ? Boolean(teacher.can_subject_attendance) : false,
   };
 }
 

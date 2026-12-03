@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Html5Qrcode } from 'html5-qrcode';
 import { io } from 'socket.io-client';
@@ -6,9 +7,11 @@ import {
   Camera,
   CameraOff,
   CheckCircle2,
+  Clock,
   Lock,
   QrCode,
   Send,
+  Sparkles,
   UserCheck,
   XCircle,
 } from 'lucide-react';
@@ -32,9 +35,18 @@ interface SessionDetailStudent {
 export function AttendancePage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
-  const [sessionType, setSessionType] = useState<SessionType>('daily');
+  const [searchParams] = useSearchParams();
+  const urlScheduleId = searchParams.get('scheduleId');
+
+  const isAdmin = Boolean(user?.roles.includes('admin'));
+  const canDaily = isAdmin || Boolean(user?.canDailyGate);
+  const canSubject = isAdmin || Boolean(user?.canSubjectAttendance);
+
+  const [sessionType, setSessionType] = useState<SessionType>(
+    urlScheduleId || (!canDaily && canSubject) ? 'subject' : 'daily'
+  );
   const [classId, setClassId] = useState<string>('');
-  const [scheduleId, setScheduleId] = useState<string>('');
+  const [scheduleId, setScheduleId] = useState<string>(urlScheduleId || '');
   const [attendanceDate, setAttendanceDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
 
@@ -66,8 +78,36 @@ export function AttendancePage() {
 
   const { data: schedules = [] } = useQuery({
     queryKey: ['schedules', user?.id],
+    enabled: canSubject,
     queryFn: async () => (await api.get('/schedules')).data.data,
   });
+
+  const { data: currentSchedData } = useQuery({
+    queryKey: ['my-current-schedule', user?.id],
+    enabled: canSubject,
+    queryFn: async () => (await api.get('/attendance/my-current-schedule')).data.data,
+  });
+
+  const activeAutoSchedule = currentSchedData?.activeSchedule || null;
+
+  useEffect(() => {
+    if (urlScheduleId) {
+      setSessionType('subject');
+      setScheduleId(urlScheduleId);
+      return;
+    }
+    if (!scheduleId && activeAutoSchedule) {
+      setScheduleId(String(activeAutoSchedule.id));
+    }
+  }, [urlScheduleId, activeAutoSchedule, scheduleId]);
+
+  useEffect(() => {
+    if (!canDaily && canSubject) {
+      setSessionType('subject');
+    } else if (canDaily && !canSubject) {
+      setSessionType('daily');
+    }
+  }, [canDaily, canSubject]);
 
   const {
     data: sessionDetail,
@@ -241,37 +281,88 @@ export function AttendancePage() {
         </p>
       </div>
 
+      {/* Smart Auto-Detect Schedule Banner untuk Guru Mapel */}
+      {canSubject && activeAutoSchedule && !session && (
+        <div className="rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white p-5 shadow-lg shadow-indigo-600/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold uppercase tracking-wider">
+              <Sparkles className="h-3.5 w-3.5" />
+              Jadwal Terdeteksi Otomatis
+            </span>
+            <h2 className="font-display text-lg sm:text-xl font-bold">
+              Kelas {activeAutoSchedule.class_name} — {activeAutoSchedule.subject_name}
+            </h2>
+            <p className="text-xs text-indigo-100 flex items-center gap-2">
+              <Clock className="h-3.5 w-3.5" />
+              Jam {activeAutoSchedule.start_time.slice(0, 5)} – {activeAutoSchedule.end_time.slice(0, 5)}
+              {activeAutoSchedule.room ? ` • ${activeAutoSchedule.room}` : ''}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={openSessionMutation.isPending}
+            onClick={() => {
+              setSessionType('subject');
+              setScheduleId(String(activeAutoSchedule.id));
+              void api
+                .post('/attendance/sessions', {
+                  sessionType: 'subject',
+                  classId: activeAutoSchedule.class_id,
+                  scheduleId: activeAutoSchedule.id,
+                  attendanceDate,
+                })
+                .then((res) => {
+                  setActiveSessionId(res.data.data.id);
+                  setScanFeedback(null);
+                })
+                .catch((err) => {
+                  const msg = err?.response?.data?.message || 'Gagal membuka sesi otomatis';
+                  setScanFeedback({ type: 'error', message: msg });
+                });
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 px-5 py-3 text-sm font-bold shadow-sm shrink-0 cursor-pointer"
+          >
+            <QrCode className="h-4 w-4" />
+            Langsung Buka & Scan QR
+          </button>
+        </div>
+      )}
+
       {/* Session Selector Card */}
       <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-5">
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setSessionType('daily');
-              setActiveSessionId(null);
-            }}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
-              sessionType === 'daily'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            Presensi Harian (Gerbang/Wali Kelas)
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSessionType('subject');
-              setActiveSessionId(null);
-            }}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
-              sessionType === 'subject'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            Presensi Per Mata Pelajaran
-          </button>
+          {canDaily && (
+            <button
+              type="button"
+              onClick={() => {
+                setSessionType('daily');
+                setActiveSessionId(null);
+              }}
+              className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                sessionType === 'daily'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Presensi Harian (Gerbang/Wali Kelas)
+            </button>
+          )}
+          {canSubject && (
+            <button
+              type="button"
+              onClick={() => {
+                setSessionType('subject');
+                setActiveSessionId(null);
+              }}
+              className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                sessionType === 'subject'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Presensi Per Mata Pelajaran
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">

@@ -13,6 +13,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ParentPortalPage } from './pages/ParentPortalPage';
 import { QrCardsPage } from './pages/QrCardsPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { TeacherSchedulePage } from './pages/TeacherSchedulePage';
 import { useAuthStore } from './stores/authStore';
 
 const queryClient = new QueryClient({
@@ -73,6 +74,7 @@ export function App() {
             <Route index element={<Navigate to={defaultRoute} replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="attendance" element={<AttendancePage />} />
+            <Route path="my-schedule" element={<TeacherSchedulePage />} />
             <Route path="academic" element={<AcademicPage />} />
             <Route path="qr-cards" element={<QrCardsPage />} />
             <Route path="leaves" element={<LeavesPage />} />

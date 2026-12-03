@@ -39,6 +39,8 @@ export interface AuthUser {
   roles: RoleName[];
   teacherId?: number | null;
   guardianId?: number | null;
+  canDailyGate?: boolean;
+  canSubjectAttendance?: boolean;
 }
 
 export interface AttendanceSessionSummary {

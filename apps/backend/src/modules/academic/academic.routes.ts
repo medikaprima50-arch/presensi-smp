@@ -157,8 +157,13 @@ academicRouter.get('/classes', async (req, res, next) => {
       qb.where('classes.academic_year_id', Number(academicYearId));
     }
 
-    // Teacher only sees assigned classes or homeroom classes
-    if (req.user!.roles.includes('teacher') && !req.user!.roles.includes('admin') && req.user!.teacherId) {
+    // Teacher only sees assigned/homeroom classes unless authorized for daily gate attendance
+    if (
+      req.user!.roles.includes('teacher') &&
+      !req.user!.roles.includes('admin') &&
+      req.user!.teacherId &&
+      !req.user!.canDailyGate
+    ) {
       const teacherId = req.user!.teacherId;
       qb.where((sub) => {
         sub
@@ -360,6 +365,8 @@ const createTeacherSchema = z.object({
   nip: z.string().max(30).optional().nullable(),
   gender: z.enum(['L', 'P']),
   employmentStatus: z.enum(['pns', 'pppk', 'honorer', 'tetap']).default('tetap'),
+  canDailyGate: z.boolean().optional().default(false),
+  canSubjectAttendance: z.boolean().optional().default(true),
 });
 
 academicRouter.post('/teachers', requireRole('admin'), validateBody(createTeacherSchema), async (req, res, next) => {
@@ -385,6 +392,8 @@ academicRouter.post('/teachers', requireRole('admin'), validateBody(createTeache
         gender: data.gender,
         phone: data.phone || null,
         employment_status: data.employmentStatus,
+        can_daily_gate: data.canDailyGate,
+        can_subject_attendance: data.canSubjectAttendance,
         is_active: true,
       });
       await writeAuditLog({ action: 'CREATE_TEACHER', entityType: 'teachers', entityId: teacherId, after: { fullName: data.fullName, email: data.email }, req, trx });
@@ -396,6 +405,49 @@ academicRouter.post('/teachers', requireRole('admin'), validateBody(createTeache
     next(err);
   }
 });
+
+const updateTeacherPermissionsSchema = z.object({
+  canDailyGate: z.boolean().optional(),
+  canSubjectAttendance: z.boolean().optional(),
+});
+
+academicRouter.patch(
+  '/teachers/:id/permissions',
+  requireRole('admin'),
+  validateBody(updateTeacherPermissionsSchema),
+  async (req, res, next) => {
+    try {
+      const teacherId = Number(req.params.id);
+      const current = await db('teachers').where({ id: teacherId }).first();
+      if (!current) throw new AppError(404, 'TEACHER_NOT_FOUND', 'Guru tidak ditemukan');
+
+      const nextDaily = req.body.canDailyGate ?? Boolean(current.can_daily_gate);
+      const nextSubject = req.body.canSubjectAttendance ?? Boolean(current.can_subject_attendance);
+
+      await db('teachers').where({ id: teacherId }).update({
+        can_daily_gate: nextDaily,
+        can_subject_attendance: nextSubject,
+        updated_at: db.fn.now(),
+      });
+
+      await writeAuditLog({
+        action: 'UPDATE_TEACHER_PERMISSIONS',
+        entityType: 'teachers',
+        entityId: teacherId,
+        before: {
+          can_daily_gate: current.can_daily_gate,
+          can_subject_attendance: current.can_subject_attendance,
+        },
+        after: { can_daily_gate: nextDaily, can_subject_attendance: nextSubject },
+        req,
+      });
+
+      sendSuccess(res, { id: teacherId, canDailyGate: nextDaily, canSubjectAttendance: nextSubject }, 'Tugas presensi guru diperbarui');
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // 5. Guardians & Student-Guardian Links
 academicRouter.get('/guardians', requireRole('admin'), async (_req, res, next) => {

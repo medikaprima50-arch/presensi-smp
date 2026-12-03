@@ -50,13 +50,14 @@ async function assertTeacherCanAccessClass(
   if (sessionType === 'daily') {
     const cls = await db('classes').where({ id: classId }).first();
     if (!cls) throw new AppError(404, 'CLASS_NOT_FOUND', 'Kelas tidak ditemukan');
-    const assigned = await db('teacher_assignments')
-      .where({ teacher_id: user.teacherId, class_id: classId, is_active: true })
-      .first();
-    if (cls.homeroom_teacher_id !== user.teacherId && !assigned) {
-      throw new AppError(403, 'FORBIDDEN_CLASS', 'Anda tidak ditugaskan pada kelas ini');
+    if (!user.canDailyGate && cls.homeroom_teacher_id !== user.teacherId) {
+      throw new AppError(403, 'FORBIDDEN_DAILY_GATE', 'Anda tidak memiliki akses presensi harian/gerbang untuk kelas ini');
     }
     return user.teacherId;
+  }
+
+  if (!user.canSubjectAttendance) {
+    throw new AppError(403, 'FORBIDDEN_SUBJECT_ATTENDANCE', 'Akun guru ini tidak ditugaskan untuk presensi mata pelajaran');
   }
 
   if (!scheduleId) {
