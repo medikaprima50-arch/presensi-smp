@@ -54,9 +54,13 @@ export function LoginPage() {
         navigate('/dashboard');
       }
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Gagal terhubung ke server atau database MySQL';
+      const axiosErr = err as { response?: { status?: number; data?: { message?: string; error?: { code?: string } } }; message?: string };
+      const status = axiosErr?.response?.status;
+      const serverMsg = axiosErr?.response?.data?.message;
+      const code = axiosErr?.response?.data?.error?.code;
+      const msg = serverMsg
+        ? `${serverMsg}${code ? ` (${code})` : ''}`
+        : `Gagal terhubung ke server${status ? ` (HTTP ${status})` : ''}: ${axiosErr?.message || 'Network Error'}`;
       setErrorMsg(msg);
     }
   };
