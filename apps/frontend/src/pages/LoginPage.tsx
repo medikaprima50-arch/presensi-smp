@@ -26,7 +26,8 @@ export function LoginPage() {
 
   const quickAccounts = [
     { label: 'Admin', role: 'Administrator', identifier: 'admin@smp.sch.id', password: 'AdminSMP#2026!', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100' },
-    { label: 'Guru', role: 'Budi Santoso', identifier: 'budi.guru@smp.sch.id', password: 'GuruSMP#2026', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' },
+    { label: 'Guru Piket', role: 'Budi (Gerbang+Mapel)', identifier: 'budi.guru@smp.sch.id', password: 'GuruSMP#2026', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' },
+    { label: 'Guru Mapel', role: 'Siti (Mapel)', identifier: 'siti.guru@smp.sch.id', password: 'GuruSMP#2026', badge: 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100' },
     { label: 'Wali Murid', role: 'Hendra Wijaya', identifier: 'hendra.wali@smp.sch.id', password: 'WaliSMP#2026', badge: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' },
   ];
 
@@ -183,7 +184,7 @@ export function LoginPage() {
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center">
                 Aksi Cepat Login (Mode Development)
               </p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {quickAccounts.map((acc) => (
                   <button
                     key={acc.label}
