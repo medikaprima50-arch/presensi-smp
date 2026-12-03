@@ -1,14 +1,15 @@
-import type { Request, Response } from 'express';
+import express, { type Express, type Request, type Response } from 'express';
 
-let cachedApp: ((req: Request, res: Response) => unknown) | null = null;
+const wrapper: Express = express();
+let cachedApp: Express | null = null;
 
-export default async function handler(req: Request, res: Response) {
+wrapper.use(async (req: Request, res: Response, next) => {
   try {
     if (!cachedApp) {
       const { createApp } = await import('../src/app.js');
       cachedApp = createApp();
     }
-    return cachedApp(req, res);
+    return cachedApp(req, res, next);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     res.status(500).json({
@@ -17,4 +18,6 @@ export default async function handler(req: Request, res: Response) {
       error: { code: 'BACKEND_INIT_ERROR', details: message },
     });
   }
-}
+});
+
+export default wrapper;
